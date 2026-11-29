@@ -25,7 +25,7 @@ jobs:
   caches:
     name: Detect Missing Caches
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
         actions: write
         contents: read
@@ -73,9 +73,24 @@ jobs:
         shell: bash
         run: |
           sleep 10
-          gh workflow run "${{ github.workflow }}" \
+
+          MAX_RETRIES=66
+          RETRY=0
+
+          until gh workflow run "${{ github.workflow }}" \
             --repo "${{ github.repository }}" \
-            --ref "${{ github.ref_name }}"
+            --ref "${{ github.ref_name }}"; do
+
+            RETRY=$((RETRY + 1))
+
+            if [ "$RETRY" -ge "$MAX_RETRIES" ]; then
+              echo "Failed after $MAX_RETRIES retries. Exiting."
+              exit 1
+            fi
+
+            echo "Attempt $RETRY/$MAX_RETRIES failed. Retrying in 66 seconds..."
+            sleep 66
+          done
       - name: Up | Trust
         if: always()
         continue-on-error: true
